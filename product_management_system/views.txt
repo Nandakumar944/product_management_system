@@ -1,0 +1,250 @@
+# from django.shortcuts import render
+from django.views.decorators.csrf import csrf_exempt
+from django.http import JsonResponse
+from .models import Product
+from .serializers import ProductSerializer
+import json
+
+# Create your views here.
+
+def get_response(success , message , status ,data=None ,errors = None):
+    response_data={
+        'success':success,
+        'message':message,
+    }
+    if data:
+        response_data['data']=data
+    if errors:
+        response_data['errors']=errors
+    return JsonResponse(data = response_data , status = status)
+    
+
+@csrf_exempt
+def products_list_view(request):
+    if request.method=="GET":
+        products = Product.objects.all()
+        """products_data = []
+
+        for product in products:
+            product_data ={
+                'id':product.id,
+                'name':product.name,
+                'price':product.price,
+                'quantity':product.quantity,
+                'category':product.category
+            }
+
+            products_data.append(product_data)"""
+        
+        serializer = ProductSerializer(products , many = True)
+        products_data = serializer.data
+        response={
+            'status':200,
+            'message':'Product retrieved successfully',
+            'data':serializer.data
+            #products_data
+        }
+
+        return JsonResponse(data = response , status = 200)
+    if request.method=="POST":
+        try:
+            product_data = json.loads(request.body)
+        except json.decoder.JSONDecodeError:
+             response_data={
+                'status':False ,
+                'message':'Request Body should contain valid Json'
+            }
+             return JsonResponse(data = response_data , status=400)
+
+        if 'id' in product_data:
+            response_data={
+                'status':False,
+                'message':'The fiels id is auto generated and should not be provided '
+            }
+            return JsonResponse(data = response_data , status= 400)
+        
+        required_fields= ['name','price','quantity','category']
+        missing_fields =[field for field in required_fields if field not in product_data ] 
+
+        if missing_fields:
+            response={
+                    'success':False,
+                    'message':'Required fields are missing',
+                    'missing_fields':missing_fields
+            }
+            return JsonResponse(data = response)
+        product = Product.objects.create(
+            name = product_data['name'] , 
+            price = product_data['price'],
+            quantity = product_data['quantity'],
+            category = product_data['category']
+            )
+        response_data = {
+            'success':True,
+            'messsage':'Product created successfully',
+            'data':{
+                
+                'id':product.id,
+                'name':product.name,
+                'price':product.price,
+                'quantity':product.quantity,
+                'category':product.category
+            
+
+            }
+        }
+        return JsonResponse(data = response_data , status=201)
+    response_data={
+        'success':False,
+        'message':'Only GET AND POST methods are allowed'
+    }
+    return JsonResponse(data = response_data, status=405)
+
+@csrf_exempt
+def products_details_view(request , product_id):
+    try:
+        product= Product.objects.get(id = product_id)
+    except Product.DoesNotExist:
+        response_data={
+                'success':False,
+                'message':'Product Not Found'
+            }
+        
+        return JsonResponse(data = response_data , status=404)
+    if request.method=="GET":
+        
+        response_data={
+            'success':True,
+            'message':'Product Found ',
+            'data':{
+                'id':product.id,
+                'name':product.name,
+                'price':product.price,
+                'quantity':product.quantity,
+                'category':product.category,
+
+            }
+
+
+        }
+        return JsonResponse(data=response_data , status = 200)
+    if request.method=="PUT":
+        
+        try:
+            request_data= json.loads(request.body)
+        except json.decoder.JSONDecodeError:
+             response_data={
+                'status':False ,
+                'message':'Request Body should contain valid Json'
+            }
+             return JsonResponse(data = response_data , status=400)
+        
+
+        if 'id' in request_data:
+            response_data={
+                'status':False,
+                'message':'The fiels id is auto generated and should not be provided '
+            }
+            return JsonResponse(data = response_data , status= 400)
+        
+        required_fields= ['name','price','quantity','category']
+        missing_fields =[field for field in required_fields if field not in request_data] 
+
+        if missing_fields:
+            response_data={
+                    'success':False,
+                    'message':'Required fields are missing',
+                    'missing_fields':missing_fields
+            }
+            return JsonResponse(data = response_data , status=400)
+        
+        product.name=request_data['name']
+        product.price=request_data['price']
+        product.quantity=request_data['quantity']
+        product.category=request_data['category']
+        product.save()
+        
+
+        response_data={
+            'success':True,
+            'message':'Product replaced successfully',
+            'data':{
+                'id':product.id,
+                'name':product.name,
+                'price':product.price,
+                'quantity':product.quantity,
+                'category':product.category,
+
+            }
+        }
+        return JsonResponse(data = response_data , status=200)
+    
+    
+    
+    if request.method=="PATCH":
+        
+        try:
+            request_data= json.loads(request.body)
+        except json.decoder.JSONDecodeError:
+             response_data={
+                'status':False ,
+                'message':'Request Body should contain valid Json'
+            }
+             return JsonResponse(data = response_data , status=400)
+        
+
+        if 'id' in request_data:
+            response_data={
+                'status':False,
+                'message':'The fiels id is auto generated and should not be provided '
+            }
+            return JsonResponse(data = response_data , status= 400)
+        
+        required_fields= ['name','price','quantity','category']
+        missing_fields =[field for field in required_fields if field not in request_data] 
+
+        
+        
+        product.name=request_data.get('name' , product.name)
+        product.price=request_data.get('price' , product.price)
+        product.quantity=request_data.get('quantity' , product.quantity)
+        product.category=request_data.get('category' , product.category)
+        product.save()
+        
+
+        response_data={
+            'success':True,
+            'message':'Product Modified successfully',
+            'data':{
+                'id':product.id,
+                'name':product.name,
+                'price':product.price,
+                'quantity':product.quantity,
+                'category':product.category,
+
+            }
+        }
+        return JsonResponse(data = response_data , status=200)
+        
+    if request.method=="DELETE":
+        product.delete()
+        response_data={
+            'success':True,
+            'message':'Product Delete successfully',
+            'data':{
+                'id':product_id,
+                'name':product.name,
+                'price':product.price,
+                'quantity':product.quantity,
+                'category':product.category,
+
+            }
+        }
+        return JsonResponse(data = response_data , status=200)
+
+    
+    response_data={
+                'success':False,
+                'message':'Only  GET, PUT, PATCH, and DELETE are allowed '
+            }
+    return JsonResponse(data=response_data , status = 405)
